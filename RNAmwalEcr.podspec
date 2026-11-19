@@ -23,7 +23,7 @@ Pod::Spec.new do |s|
   # Keep this on the same native provider line as the Flutter bridge. A change
   # in how an outcome is reported is a payment-contract change, so upgrades are
   # deliberate and contract-tested before this range moves.
-  s.dependency "AmwalECR", "~> 0.3.0"
+  s.dependency "AmwalECR", "~> 0.3.2"
 
   install_modules_dependencies(s)
 end

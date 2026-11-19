@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+Native SDK pins. No API changes.
+
+- Android pin is `ecr-sdk` **1.0.12** (the default `ecrSdkVersion` and the Gradle fallback).
+- iOS pin is `AmwalECR` **0.3.2** (`ios/ecr_sdk.properties`).
+
 ## 0.3.1
 
 Republishes 0.3.0, which never reached npm because its build failed.
