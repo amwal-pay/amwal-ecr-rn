@@ -1,6 +1,7 @@
 package com.amwalecr
 
 import com.amwalpay.ecr.EcrConfig
+import com.amwalpay.ecr.EcrCustomField
 import com.amwalpay.ecr.EcrEnvironment
 import com.amwalpay.ecr.EcrLink
 import com.amwalpay.ecr.EcrLogger
@@ -10,7 +11,9 @@ import com.amwalpay.ecr.EcrSessions
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.module.annotations.ReactModule
 import java.math.BigDecimal
@@ -65,6 +68,7 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
         call.session.sale(
           amount = call.requiredAmount(),
           merchantReference = call.merchantReferenceId,
+          customFields = call.customFields(),
         ),
       )
     }
@@ -425,6 +429,22 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
       }
     }
 
+    /**
+     * The sale's custom fields in the order JS sent them. JS already checked
+     * them; the SDK checks the limits again and throws
+     * IllegalArgumentException, which answers ECR_INVALID_ARGUMENT. App to
+     * app never forwards them: the terminal does not print them there.
+     */
+    fun customFields(): List<EcrCustomField> {
+      if (isAppToApp || !raw.hasKey("customFields") || raw.isNull("customFields")) {
+        return emptyList()
+      }
+      require(raw.getType("customFields") == ReadableType.Array) {
+        "customFields: must be an array of { label, value } objects"
+      }
+      return raw.getArray("customFields").toCustomFields()
+    }
+
     fun requiredReceiptNumber(operation: String): String =
       raw.optionalString("receiptNumber").ifBlank {
         throw IllegalArgumentException("$operation needs the original receipt number")
@@ -473,6 +493,28 @@ private fun ReadableMap.requiredString(key: String): String {
 
 private fun ReadableMap.optionalString(key: String): String =
   if (hasKey(key) && !isNull(key)) getString(key).orEmpty() else ""
+
+private fun ReadableArray?.toCustomFields(): List<EcrCustomField> {
+  if (this == null) return emptyList()
+  return (0 until size()).map { index ->
+    require(getType(index) == ReadableType.Map) {
+      "customFields[$index]: must be a { label, value } object"
+    }
+    val field = getMap(index)
+      ?: throw IllegalArgumentException("customFields[$index]: must be a { label, value } object")
+    EcrCustomField(
+      label = field.customFieldText(index, "label"),
+      value = field.customFieldText(index, "value"),
+    )
+  }
+}
+
+private fun ReadableMap.customFieldText(index: Int, key: String): String {
+  require(hasKey(key) && getType(key) == ReadableType.String) {
+    "customFields[$index].$key: must be a string"
+  }
+  return getString(key).orEmpty()
+}
 
 private fun ReadableMap.responseTimeout(): kotlin.time.Duration {
   val source = if (hasKey("config") && !isNull("config")) getMap("config") else null

@@ -1,3 +1,9 @@
+import {
+  ECR_MAX_CUSTOM_FIELDS,
+  ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH,
+  ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH,
+  type EcrCustomField,
+} from './customField';
 import { EcrOperation } from './EcrOperation';
 import { nativeEcr } from './native';
 import {
@@ -44,6 +50,7 @@ import type {
   EcrRefundOptions,
   EcrResult,
   EcrRunOptions,
+  EcrSaleOptions,
   EcrSettlement,
   EcrSignOn,
   EcrTerminalOptions,
@@ -117,6 +124,72 @@ function requireReference(value: string | undefined, label: string): string {
     );
   }
   return trimmed;
+}
+
+// `&` and `=` would break the signed `key=value&...` string; control
+// characters (U+0000–U+001F, U+007F) include newline and tab.
+// eslint-disable-next-line no-control-regex
+const CUSTOM_FIELD_FORBIDDEN = /[&=\u0000-\u001f\u007f]/;
+
+/**
+ * The fields to send, in the caller's order: labels trimmed, values as given.
+ * Empty when there are none, so nothing is sent.
+ */
+function requireCustomFields(fields: unknown): EcrCustomField[] {
+  if (fields == null) return [];
+  if (!Array.isArray(fields)) {
+    throw new TypeError(
+      'customFields: must be an array of { label, value } objects'
+    );
+  }
+  if (fields.length > ECR_MAX_CUSTOM_FIELDS) {
+    throw new TypeError(
+      `customFields: at most ${ECR_MAX_CUSTOM_FIELDS} fields`
+    );
+  }
+  const seen = new Set<string>();
+  return fields.map((field: unknown, index) => {
+    const at = `customFields[${index}]`;
+    if (field == null || typeof field !== 'object') {
+      throw new TypeError(`${at}: must be a { label, value } object`);
+    }
+    const { label: rawLabel, value } = field as Record<string, unknown>;
+    if (typeof rawLabel !== 'string') {
+      throw new TypeError(`${at}.label: must be a string`);
+    }
+    if (typeof value !== 'string') {
+      throw new TypeError(`${at}.value: must be a string`);
+    }
+    const label = rawLabel.trim();
+    if (!label) {
+      throw new TypeError(`${at}.label: is required`);
+    }
+    if (label.length > ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH) {
+      throw new TypeError(
+        `${at}.label: at most ${ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH} characters`
+      );
+    }
+    if (CUSTOM_FIELD_FORBIDDEN.test(label)) {
+      throw new TypeError(
+        `${at}.label: cannot contain "&", "=", or control characters`
+      );
+    }
+    if (value.length > ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH) {
+      throw new TypeError(
+        `${at}.value: at most ${ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH} characters`
+      );
+    }
+    if (CUSTOM_FIELD_FORBIDDEN.test(value)) {
+      throw new TypeError(
+        `${at}.value: cannot contain "&", "=", or control characters`
+      );
+    }
+    if (seen.has(label)) {
+      throw new TypeError(`${at}.label: "${label}" is already used`);
+    }
+    seen.add(label);
+    return { label, value };
+  });
 }
 
 function unsupportedFailure(message: string): EcrFailure {
@@ -311,22 +384,33 @@ export class EcrTerminal {
       .then((value) => normalizeReachability(value, fallback));
   }
 
-  sale(amount: string, options: EcrReferenceOptions = {}): Promise<EcrResult> {
+  /**
+   * `customFields` (at most 10 label/value pairs) are printed on the POS
+   * receipt in the order given. They are validated on every transport, and
+   * not sent over app to app, where the terminal does not print them.
+   */
+  sale(amount: string, options: EcrSaleOptions = {}): Promise<EcrResult> {
     return this.startSale(amount, options).result;
   }
 
   startSale(
     amount: string,
-    options: EcrReferenceOptions = {}
+    options: EcrSaleOptions = {}
   ): EcrOperation<EcrResult> {
-    return this.startResult('sale', {
+    const values: NativeRequest = {
       amount: requireAmount(amount),
       merchantReferenceId: requireReference(
         options.merchantReference,
         'merchantReference'
       ),
       operationId: options.operationId,
-    });
+    };
+    const customFields = requireCustomFields(options.customFields);
+    // An array, not a map: the terminal prints the fields in this order.
+    if (customFields.length > 0 && this.transport !== 'appToApp') {
+      values.customFields = customFields;
+    }
+    return this.startResult('sale', values);
   }
 
   voidTransaction(
@@ -631,7 +715,13 @@ export class EcrTerminal {
       return this.startSale(options.amount ?? '', {
         merchantReference,
         operationId: options.operationId,
+        customFields: options.customFields,
       });
+    }
+    if (options.customFields != null && options.customFields.length > 0) {
+      throw new TypeError(
+        `customFields: only a sale carries them, not ${type.displayName}`
+      );
     }
     if (type.id === 'voidTransaction') {
       return this.startVoid(options.receiptNumber ?? '', {

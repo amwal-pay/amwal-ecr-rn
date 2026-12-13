@@ -106,6 +106,20 @@ const result = await terminal.sale('1.234', { merchantReference: reference });
 
 Read `result` with the `switch` in [Read the result](#read-the-result).
 
+`customFields` is optional: up to 10 label/value pairs the terminal prints on the receipt as `Label: Value`, in the order given, just above the MERCHANT COPY / CUSTOMER COPY label (two to a line when they fit together, otherwise a line each; long text wraps). Wi-Fi, USB cable, and Web Service carry them; app to app does not send them, and void and refund do not take them.
+
+```tsx
+await terminal.sale('1.500', {
+  merchantReference: reference,
+  customFields: [
+    { label: 'Table', value: '12' },
+    { label: 'Waiter', value: 'Ali' },
+  ],
+});
+```
+
+A label is 1–50 characters after trimming and must be unique; a value is 0–250 characters and may be empty. Neither may contain `&`, `=`, or control characters such as a line break. The limits are exported as `EcrCustomFieldLimits`. A field that breaks a rule throws `TypeError` before anything is sent. A terminal that rejects the field answers `declined` with `responseCode` `30` (`EcrResponseCode.formatError`): no transaction was started, so fix the field and send a new sale.
+
 ### Void
 
 Cancels an earlier transaction for its full amount. No card. The first argument is the receipt number (STAN). `originalTerminalId` names another terminal when the original was not taken on this one. The void has its own merchant reference.
@@ -300,7 +314,7 @@ switch (result.outcome) {
 | `failed` and `outcomeIsUnknown`         | The request went out and the answer did not settle it: timeout, connection lost, malformed answer, a signature that does not match, or a cancelled wait. The payment may have completed. |
 | `failed` and `settled`                  | The SDK already inquired. `recovered` is `found`. Record that transaction.                                                                                              |
 | `failed` and `unsupported`              | This platform or transport cannot do it. Nothing was sent.                                                                                                              |
-| `TypeError`                             | The call was rejected before anything was sent. A merchant reference longer than 32 characters, or one that contains whitespace, `&`, or `=`, throws here.             |
+| `TypeError`                             | The call was rejected before anything was sent. A merchant reference longer than 32 characters, or one that contains whitespace, `&`, or `=`, throws here, as does a custom field that breaks a rule. |
 
 `outcomeIsUnknown` is the field to decide on.
 

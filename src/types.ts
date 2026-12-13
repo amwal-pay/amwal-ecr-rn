@@ -1,3 +1,5 @@
+import type { EcrCustomField } from './customField';
+
 /**
  * How the till reaches the terminal. Values match TMS `ecrMode`:
  * `usbCable` 1, `wifi` 2, `bluetooth` 3, `webService` 4, `appToApp` 5.
@@ -313,8 +315,21 @@ export interface EcrReferenceOptions {
   operationId?: string;
 }
 
+/** Arguments for `EcrTerminal.sale` / `startSale`. */
+export interface EcrSaleOptions extends EcrReferenceOptions {
+  /**
+   * Printed on the POS receipt, in this order. At most 10; each label 1–50
+   * characters after trimming, each value 0–250; no `&`, `=`, or control
+   * characters; labels unique. Leave out or pass `[]` to send none.
+   * Wi-Fi, USB cable, and Web Service. Not sent over app to app.
+   */
+  customFields?: readonly EcrCustomField[];
+}
+
 /** Arguments for `EcrTerminal.run`, which only accepts sale, void, and refund. */
 export interface EcrRunOptions extends EcrReferenceOptions {
+  /** Sale only. See `EcrSaleOptions.customFields`. */
+  customFields?: readonly EcrCustomField[];
   amount?: string;
   receiptNumber?: string;
   transactionDate?: string;

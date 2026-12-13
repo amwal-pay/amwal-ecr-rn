@@ -5,6 +5,11 @@ import {
   normalizeReceipt,
   normalizeResult,
 } from '../normalize';
+import {
+  EcrResponseCode,
+  isTerminalGeneratedResponseCode,
+  responseCodeLeavesOutcomeUnknown,
+} from '../responseCode';
 
 describe('native outcome normalization', () => {
   test('keeps a normal decline distinct from an unknown outcome', () => {
@@ -119,5 +124,11 @@ describe('native outcome normalization', () => {
       expect(inquiry.failure.outcomeIsUnknown).toBe(true);
       expect(receipt.failure.outcomeIsUnknown).toBe(false);
     }
+  });
+
+  test('treats 30 as a terminal format error that started nothing', () => {
+    expect(EcrResponseCode.formatError).toBe('30');
+    expect(isTerminalGeneratedResponseCode('30')).toBe(true);
+    expect(responseCodeLeavesOutcomeUnknown('30')).toBe(false);
   });
 });

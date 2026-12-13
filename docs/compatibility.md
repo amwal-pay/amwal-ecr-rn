@@ -2,11 +2,11 @@
 
 | Layer | Version or minimum |
 |---|---|
-| `react-native-amwal-ecr` | 0.3.0 |
+| `react-native-amwal-ecr` | 0.4.0 |
 | React Native | 0.87.1 development baseline; peer dependency accepts supported host versions |
-| Android provider | `com.amwal-pay:ecr-sdk:1.0.11` (Maven), or a local `:ecr-sdk` / JAR |
+| Android provider | `com.amwal-pay:ecr-sdk:1.0.13` (Maven), or a local `:ecr-sdk` / JAR |
 | Android | API 24+, Java 17, compile SDK 36 |
-| iOS provider | `AmwalECR ~> 0.3.0`, or a local CocoaPods / SwiftPM checkout |
+| iOS provider | `AmwalECR ~> 0.4.0`, or a local CocoaPods / SwiftPM checkout |
 | iOS | 15.1+ with the current React Native baseline |
 | Protocol | ECR protocol version 1 |
 

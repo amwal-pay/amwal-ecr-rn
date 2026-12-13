@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0
+
+- `sale` accepts optional `customFields` (≤10 label/value pairs) sent as
+  `customField`; printed on the POS receipt. New response code 30 (format
+  error).
+- `EcrCustomField` type, `EcrSaleOptions`, and the limits
+  `ECR_MAX_CUSTOM_FIELDS` (10), `ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH` (50),
+  `ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH` (250), also as `EcrCustomFieldLimits`.
+  A field that breaks a rule throws `TypeError` before anything is sent.
+  The fields reach the native SDK as an ordered array, never a map.
+- Wi-Fi, USB cable, and Web Service carry them. App to app validates them
+  and does not send them. `run('sale', …)` forwards them; `run` refuses
+  them for void and refund.
+- `EcrResponseCode.formatError` is `30`.
+- Native SDK pins: Android `ecr-sdk` **1.0.13**, iOS `AmwalECR` **0.4.0**
+  (both add `EcrCustomField` and the `customFields` sale parameter).
+- The example's sale form has a custom fields editor (up to 10 rows), hidden
+  for app to app.
+
 ## 0.3.2
 
 Native SDK pins. No API changes.

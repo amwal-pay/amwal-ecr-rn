@@ -1,4 +1,9 @@
-import type { EcrEnvironment, EcrTransport } from 'react-native-amwal-ecr';
+import {
+  EcrCustomFieldLimits,
+  type EcrCustomField,
+  type EcrEnvironment,
+  type EcrTransport,
+} from 'react-native-amwal-ecr';
 
 export { displayMessageFromRaw } from 'react-native-amwal-ecr';
 import type { SignOnView } from './signOn';
@@ -442,6 +447,42 @@ export function merchantReferenceError(value: string): string | null {
     return 'A merchant reference is at most 32 characters';
   if (/[\s&=]/.test(trimmed) || /[^\x21-\x7E]/.test(trimmed)) {
     return "Use printable ASCII without spaces, '&' or '='";
+  }
+  return null;
+}
+
+/** One label/value row of the sale's custom fields editor. */
+export type CustomFieldRow = { label: string; value: string };
+
+/** Rows with neither a label nor a value are left out. */
+export function customFieldsToSend(rows: CustomFieldRow[]): EcrCustomField[] {
+  return rows
+    .filter((row) => row.label.trim() || row.value)
+    .map((row) => ({ label: row.label.trim(), value: row.value }));
+}
+
+/** The first rule the rows break, in the words the operator acts on. */
+export function customFieldsError(rows: CustomFieldRow[]): string | null {
+  const fields = customFieldsToSend(rows);
+  if (fields.length > EcrCustomFieldLimits.maxFields) {
+    return `At most ${EcrCustomFieldLimits.maxFields} custom fields`;
+  }
+  const seen = new Set<string>();
+  for (const [index, field] of fields.entries()) {
+    const row = `Custom field ${index + 1}`;
+    if (!field.label) return `${row}: enter a label`;
+    if (field.label.length > EcrCustomFieldLimits.maxLabelLength) {
+      return `${row}: a label is at most ${EcrCustomFieldLimits.maxLabelLength} characters`;
+    }
+    if (field.value.length > EcrCustomFieldLimits.maxValueLength) {
+      return `${row}: a value is at most ${EcrCustomFieldLimits.maxValueLength} characters`;
+    }
+    // eslint-disable-next-line no-control-regex
+    if (/[&=\u0000-\u001f\u007f]/.test(field.label + field.value)) {
+      return `${row}: no '&', '=', or line breaks`;
+    }
+    if (seen.has(field.label)) return `${row}: "${field.label}" is used twice`;
+    seen.add(field.label);
   }
   return null;
 }

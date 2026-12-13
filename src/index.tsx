@@ -1,3 +1,10 @@
+export {
+  ECR_MAX_CUSTOM_FIELDS,
+  ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH,
+  ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH,
+  EcrCustomFieldLimits,
+} from './customField';
+export type { EcrCustomField } from './customField';
 export { EcrOperation } from './EcrOperation';
 export { EcrTerminal } from './EcrTerminal';
 export {
@@ -84,6 +91,7 @@ export type {
   EcrRefundOptions,
   EcrResult,
   EcrRunOptions,
+  EcrSaleOptions,
   EcrTerminalCapabilities,
   EcrTerminalOptions,
   EcrTransaction,
