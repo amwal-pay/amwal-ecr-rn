@@ -59,7 +59,8 @@ final class AmwalEcrImpl: NSObject {
             ReactEcrMapping.result(
                 try session.sale(
                     amount: try call.requiredAmount(),
-                    merchantReference: call.merchantReferenceId
+                    merchantReference: call.merchantReferenceId,
+                    customFields: try call.customFields()
                 )
             )
         }
@@ -512,6 +513,28 @@ private struct Call {
             throw EcrInvalidArgument("'\(text)' is not a decimal amount")
         }
         return amount
+    }
+
+    /// The sale's custom fields in the order JS sent them, read from an
+    /// array (a dictionary would lose the order). JS already checked them;
+    /// the SDK checks the limits again and throws `EcrInvalidArgument`.
+    func customFields() throws -> [EcrCustomField] {
+        guard let source = raw["customFields"], !(source is NSNull) else { return [] }
+        guard let items = source as? [Any] else {
+            throw EcrInvalidArgument("customFields: must be an array of { label, value } objects")
+        }
+        return try items.enumerated().map { index, item in
+            guard let field = item as? [String: Any] else {
+                throw EcrInvalidArgument("customFields[\(index)]: must be a { label, value } object")
+            }
+            guard let label = field["label"] as? String else {
+                throw EcrInvalidArgument("customFields[\(index)].label: must be a string")
+            }
+            guard let value = field["value"] as? String else {
+                throw EcrInvalidArgument("customFields[\(index)].value: must be a string")
+            }
+            return EcrCustomField(label: label, value: value)
+        }
     }
 
     func requiredReceiptNumber(_ operation: String) throws -> String {

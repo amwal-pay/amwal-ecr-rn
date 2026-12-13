@@ -226,6 +226,116 @@ describe('EcrTerminal', () => {
     ).toThrow('port must be between');
   });
 
+  test('sends custom fields to native code as an ordered array', async () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+
+    await terminal.sale('1.500', {
+      merchantReference: 'ORD-1001',
+      customFields: [
+        { label: '  Table ', value: '12' },
+        { label: 'Waiter', value: ' Ali ' },
+        { label: 'Note', value: '' },
+      ],
+    });
+
+    const request = mockNativeEcr.sale.mock.calls[0]![0] as Record<
+      string,
+      unknown
+    >;
+    expect(request.customFields).toEqual([
+      { label: 'Table', value: '12' },
+      { label: 'Waiter', value: ' Ali ' },
+      { label: 'Note', value: '' },
+    ]);
+  });
+
+  test('sends no custom fields key when there are none', async () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+
+    await terminal.sale('1.000');
+    await terminal.sale('1.000', { customFields: [] });
+    await terminal.run('sale', { amount: '1.000', customFields: [] });
+
+    expect(mockNativeEcr.sale).toHaveBeenCalledTimes(3);
+    for (const [request] of mockNativeEcr.sale.mock.calls) {
+      expect(request).not.toHaveProperty('customFields');
+    }
+  });
+
+  test('run forwards custom fields on a sale and refuses them elsewhere', async () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+    const customFields = [{ label: 'Table', value: '12' }];
+
+    await terminal.run('sale', { amount: '1.000', customFields });
+    expect(mockNativeEcr.sale).toHaveBeenCalledWith(
+      expect.objectContaining({ customFields })
+    );
+    expect(() =>
+      terminal.run('voidTransaction', { receiptNumber: '000123', customFields })
+    ).toThrow('only a sale carries them');
+    expect(mockNativeEcr.voidTransaction).not.toHaveBeenCalled();
+  });
+
+  test('validates custom fields but does not send them app to app', async () => {
+    const onDevice = EcrTerminal.appToApp({ serialNumber: 'SN1' });
+
+    await onDevice.sale('1.000', {
+      customFields: [{ label: 'Table', value: '12' }],
+    });
+    expect(mockNativeEcr.sale.mock.calls[0]![0]).not.toHaveProperty(
+      'customFields'
+    );
+    expect(() =>
+      onDevice.sale('1.000', { customFields: [{ label: 'a=b', value: '' }] })
+    ).toThrow(TypeError);
+  });
+
+  test('rejects custom fields that break the contract before native code', () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+    const sale = (customFields: unknown) => () =>
+      terminal.sale('1.000', {
+        customFields: customFields as { label: string; value: string }[],
+      });
+    const field = (label: string, value = 'v') => ({ label, value });
+
+    expect(
+      sale(Array.from({ length: 10 }, (_, i) => field(`L${i}`)))
+    ).not.toThrow();
+    expect(sale(Array.from({ length: 11 }, (_, i) => field(`L${i}`)))).toThrow(
+      'customFields: at most 10 fields'
+    );
+    expect(sale([field('A'), field('B'), field('   ')])).toThrow(
+      'customFields[2].label: is required'
+    );
+    expect(sale([field('x'.repeat(50))])).not.toThrow();
+    expect(sale([field('A'), field('B'), field('x'.repeat(51))])).toThrow(
+      'customFields[2].label: at most 50 characters'
+    );
+    expect(sale([field('A', 'v'.repeat(250))])).not.toThrow();
+    expect(sale([field('A', 'v'.repeat(251))])).toThrow(
+      'customFields[0].value: at most 250 characters'
+    );
+    for (const bad of ['a&b', 'a=b', 'a\nb', 'a\tb', 'a\u0000b', 'a\u007fb']) {
+      expect(sale([field(bad)])).toThrow(
+        'customFields[0].label: cannot contain'
+      );
+      expect(sale([field('A', bad)])).toThrow(
+        'customFields[0].value: cannot contain'
+      );
+    }
+    expect(sale([field('Table'), field(' Table ')])).toThrow(
+      'customFields[1].label: "Table" is already used'
+    );
+    expect(sale([field('Table'), field('table')])).not.toThrow();
+    expect(sale({ Table: '12' })).toThrow(TypeError);
+    expect(sale([{ label: 'A', value: 12 }])).toThrow(
+      'customFields[0].value: must be a string'
+    );
+    expect(sale(['Table'])).toThrow(TypeError);
+    expect(sale(null)).not.toThrow();
+    expect(mockNativeEcr.sale).toHaveBeenCalledTimes(5);
+  });
+
   test('probes supported transports with normalized defaults', async () => {
     const terminal = new EcrTerminal({ host: '192.168.1.50' });
 

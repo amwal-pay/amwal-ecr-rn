@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import {
+  EcrCustomFieldLimits,
   EcrOperation,
   EcrTerminal,
   hasReachabilityProbe,
@@ -20,11 +21,14 @@ import {
   Screen,
   SecondaryButton,
   TerminalStatus,
+  TextAction,
 } from '../chrome';
 import {
   amountError,
   asksSignOn,
   countdownLabel,
+  customFieldsError,
+  customFieldsToSend,
   formatAmount,
   keyedDigits,
   merchantReferenceError,
@@ -35,6 +39,7 @@ import {
   wireDate,
   unreachableMessage,
   type AppSettings,
+  type CustomFieldRow,
   type OperationId,
   type SavedTerminal,
 } from '../model';
@@ -74,6 +79,7 @@ export function TransactionScreen({
     operations.find((item) => item.id === operation) ?? operations[0]!;
   const [digits, setDigits] = useState('');
   const [merchantReference, setMerchantReference] = useState('');
+  const [customFields, setCustomFields] = useState<CustomFieldRow[]>([]);
   const [lookUpByReference, setLookUpByReference] = useState(false);
   const [originalReference, setOriginalReference] = useState('');
   const [receiptNumber, setReceiptNumber] = useState('');
@@ -114,6 +120,7 @@ export function TransactionScreen({
     setOperation(id);
     setDigits('');
     setMerchantReference('');
+    setCustomFields([]);
     setLookUpByReference(false);
     setOriginalReference('');
     setReceiptNumber('');
@@ -127,6 +134,14 @@ export function TransactionScreen({
     active.requiresDate && !(active.id === 'inquiry' && lookUpByReference);
   const plan = terminal ? terminalPlan(terminal, settings) : null;
   const busy = wait != null && wait.kind !== 'fetching';
+  // Sale only, and not app to app: the terminal does not print them there.
+  const showCustomFields =
+    active.id === 'sale' && terminal?.transport !== 'appToApp';
+
+  const updateCustomField = (index: number, change: Partial<CustomFieldRow>) =>
+    setCustomFields((rows) =>
+      rows.map((row, at) => (at === index ? { ...row, ...change } : row))
+    );
 
   const stopWait = () => {
     if (timerRef.current) {
@@ -157,6 +172,7 @@ export function TransactionScreen({
       amount: amountError(digits, active.requiresAmount),
       merchantReference:
         active.id === 'sale' ? merchantReferenceError(merchantReference) : null,
+      customFields: showCustomFields ? customFieldsError(customFields) : null,
       originalReference:
         active.id === 'inquiry' &&
         lookUpByReference &&
@@ -235,6 +251,9 @@ export function TransactionScreen({
         active.id === 'sale'
           ? session.startSale(formatAmount(digits), {
               merchantReference: merchantReference.trim(),
+              customFields: showCustomFields
+                ? customFieldsToSend(customFields)
+                : undefined,
             })
           : active.id === 'void'
             ? session.startVoid(receiptNumber.trim())
@@ -303,6 +322,7 @@ export function TransactionScreen({
   const clearEntry = () => {
     setDigits('');
     setMerchantReference('');
+    setCustomFields([]);
     setOriginalReference('');
     setErrors({});
   };
@@ -512,6 +532,69 @@ export function TransactionScreen({
             value={merchantReference}
             onChangeText={(value) => setMerchantReference(value.slice(0, 32))}
           />
+        ) : null}
+        {showCustomFields ? (
+          <View style={styles.customFields}>
+            <Text style={styles.customFieldsTitle}>Custom fields</Text>
+            <Text style={styles.customFieldsHint}>
+              Optional. Printed on the receipt in this order. Up to{' '}
+              {EcrCustomFieldLimits.maxFields}.
+            </Text>
+            {customFields.map((row, index) => (
+              <View key={index} style={styles.customFieldRow}>
+                <OutlinedField
+                  autoCapitalize="words"
+                  editable={!busy}
+                  label={`Label ${index + 1}`}
+                  value={row.label}
+                  onChangeText={(label) =>
+                    updateCustomField(index, {
+                      label: label.slice(
+                        0,
+                        EcrCustomFieldLimits.maxLabelLength
+                      ),
+                    })
+                  }
+                />
+                <OutlinedField
+                  autoCapitalize="sentences"
+                  editable={!busy}
+                  label={`Value ${index + 1}`}
+                  value={row.value}
+                  onChangeText={(value) =>
+                    updateCustomField(index, {
+                      value: value.slice(
+                        0,
+                        EcrCustomFieldLimits.maxValueLength
+                      ),
+                    })
+                  }
+                />
+                {busy ? null : (
+                  <TextAction
+                    label="Remove"
+                    onPress={() =>
+                      setCustomFields((rows) =>
+                        rows.filter((_, at) => at !== index)
+                      )
+                    }
+                  />
+                )}
+              </View>
+            ))}
+            {errors.customFields ? (
+              <Text style={styles.issue}>{errors.customFields}</Text>
+            ) : null}
+            {customFields.length < EcrCustomFieldLimits.maxFields ? (
+              <SecondaryButton
+                enabled={!busy}
+                label="Add custom field"
+                onPress={() =>
+                  setCustomFields((rows) => [...rows, { label: '', value: '' }])
+                }
+              />
+            ) : null}
+          </View>
         ) : null}
         {active.id === 'inquiry' ? (
           <LabeledSwitch
@@ -799,6 +882,7 @@ function ConfigLine({ label, value }: { label: string; value: string }) {
 interface FieldErrors {
   amount?: string | null;
   merchantReference?: string | null;
+  customFields?: string | null;
   originalReference?: string | null;
   receiptNumber?: string | null;
 }
@@ -861,4 +945,18 @@ const styles = StyleSheet.create({
   configTitle: { color: colors.onSurface, fontSize: 14, fontWeight: '600' },
   configLine: { color: colors.onSurfaceVariant, fontSize: 12 },
   issue: { color: colors.error, fontSize: 12 },
+  customFields: { gap: 8 },
+  customFieldsTitle: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  customFieldsHint: { color: colors.onSurfaceVariant, fontSize: 12 },
+  customFieldRow: {
+    borderColor: colors.surfaceVariant,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    padding: 8,
+  },
 });

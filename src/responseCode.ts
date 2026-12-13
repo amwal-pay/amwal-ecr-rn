@@ -9,6 +9,8 @@ export const EcrResponseCode = {
   invalidAmount: '13',
   cancelledAtTerminal: '17',
   originalNotFound: '25',
+  /** A request field is malformed (today `customField`). Nothing was started. */
+  formatError: '30',
   securityViolation: '63',
   indeterminate: '91',
   alreadyAnswered: '94',
