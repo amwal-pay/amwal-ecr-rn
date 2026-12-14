@@ -120,6 +120,18 @@ await terminal.sale('1.500', {
 
 A label is 1–50 characters after trimming and must be unique; a value is 0–250 characters and may be empty. Neither may contain `&`, `=`, or control characters such as a line break. The limits are exported as `EcrCustomFieldLimits`. A field that breaks a rule throws `TypeError` before anything is sent. A terminal that rejects the field answers `declined` with `responseCode` `30` (`EcrResponseCode.formatError`): no transaction was started, so fix the field and send a new sale.
 
+#### How long the result stays on screen
+
+The terminal keeps the result screen (approved or declined) up for 15 seconds, then goes back to idle for the next request. Pass `receiptTimeout`, in whole seconds from 1 to 60, to choose another time for this request:
+
+```tsx
+await terminal.sale('1.500', { merchantReference: reference, receiptTimeout: 30 });
+await terminal.voidTransaction(stan, { receiptTimeout: 5 });
+await terminal.settlement({ receiptTimeout: 45 });
+```
+
+`sale`, `voidTransaction`, `refund`, `run`, and `settlement` take it, over Wi-Fi, the USB cable and Web Service. Not over app to app: the value is checked and then not sent, and the payment app keeps its own 15 seconds there. Left out, the terminal keeps its default (`ECR_DEFAULT_RECEIPT_TIMEOUT_SECONDS`). A value that is not a whole number from `ECR_MIN_RECEIPT_TIMEOUT_SECONDS` to `ECR_MAX_RECEIPT_TIMEOUT_SECONDS` throws `TypeError` before anything is sent. It goes out as a JSON number and is signed with the rest of the request; a terminal that receives an invalid value answers `responseCode` `30`. The operator's Close and `closeReceipt` still close the screen early.
+
 ### Void
 
 Cancels an earlier transaction for its full amount. No card. The first argument is the receipt number (STAN). `originalTerminalId` names another terminal when the original was not taken on this one. The void has its own merchant reference.

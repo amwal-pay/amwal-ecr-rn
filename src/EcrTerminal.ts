@@ -5,6 +5,7 @@ import {
   type EcrCustomField,
 } from './customField';
 import { EcrOperation } from './EcrOperation';
+import { requireReceiptTimeout } from './receiptTimeout';
 import { nativeEcr } from './native';
 import {
   normalizeReachability,
@@ -41,7 +42,6 @@ import type {
   EcrFailure,
   EcrInquiry,
   EcrInquiryByReferenceOptions,
-  EcrOriginalTransactionOptions,
   EcrPrintOutcome,
   EcrReachability,
   EcrReceipt,
@@ -51,9 +51,11 @@ import type {
   EcrResult,
   EcrRunOptions,
   EcrSaleOptions,
+  EcrSettlementOptions,
   EcrSettlement,
   EcrSignOn,
   EcrTerminalOptions,
+  EcrVoidOptions,
   EcrTransport,
 } from './types';
 
@@ -256,6 +258,16 @@ function normalizeConfig(config: EcrConfig = {}): Required<EcrConfig> {
 
 type NativeRequest = Record<string, unknown>;
 
+/** [values] with `receiptTimeout` added when one was given and is valid. */
+function withReceiptTimeout(
+  values: NativeRequest,
+  receiptTimeout: unknown
+): NativeRequest {
+  const seconds = requireReceiptTimeout(receiptTimeout);
+  if (seconds !== undefined) values.receiptTimeout = seconds;
+  return values;
+}
+
 /**
  * One Amwal POS terminal reachable from the mobile device's local network.
  *
@@ -410,29 +422,37 @@ export class EcrTerminal {
     if (customFields.length > 0 && this.transport !== 'appToApp') {
       values.customFields = customFields;
     }
+    const receiptTimeout = requireReceiptTimeout(options.receiptTimeout);
+    if (receiptTimeout !== undefined) values.receiptTimeout = receiptTimeout;
     return this.startResult('sale', values);
   }
 
   voidTransaction(
     receiptNumber: string,
-    options: EcrOriginalTransactionOptions = {}
+    options: EcrVoidOptions = {}
   ): Promise<EcrResult> {
     return this.startVoid(receiptNumber, options).result;
   }
 
   startVoid(
     receiptNumber: string,
-    options: EcrOriginalTransactionOptions = {}
+    options: EcrVoidOptions = {}
   ): EcrOperation<EcrResult> {
-    return this.startResult('voidTransaction', {
-      receiptNumber: requireText(receiptNumber, 'receiptNumber'),
-      originalTerminalId: options.originalTerminalId?.trim() ?? '',
-      merchantReferenceId: requireReference(
-        options.merchantReference,
-        'merchantReference'
-      ),
-      operationId: options.operationId,
-    });
+    return this.startResult(
+      'voidTransaction',
+      withReceiptTimeout(
+        {
+          receiptNumber: requireText(receiptNumber, 'receiptNumber'),
+          originalTerminalId: options.originalTerminalId?.trim() ?? '',
+          merchantReferenceId: requireReference(
+            options.merchantReference,
+            'merchantReference'
+          ),
+          operationId: options.operationId,
+        },
+        options.receiptTimeout
+      )
+    );
   }
 
   refund(amount: string, options: EcrRefundOptions): Promise<EcrResult> {
@@ -443,17 +463,23 @@ export class EcrTerminal {
     amount: string,
     options: EcrRefundOptions
   ): EcrOperation<EcrResult> {
-    return this.startResult('refund', {
-      amount: requireAmount(amount),
-      receiptNumber: requireText(options.receiptNumber, 'receiptNumber'),
-      transactionDate: requireDate(options.transactionDate, true),
-      originalTerminalId: options.originalTerminalId?.trim() ?? '',
-      merchantReferenceId: requireReference(
-        options.merchantReference,
-        'merchantReference'
-      ),
-      operationId: options.operationId,
-    });
+    return this.startResult(
+      'refund',
+      withReceiptTimeout(
+        {
+          amount: requireAmount(amount),
+          receiptNumber: requireText(options.receiptNumber, 'receiptNumber'),
+          transactionDate: requireDate(options.transactionDate, true),
+          originalTerminalId: options.originalTerminalId?.trim() ?? '',
+          merchantReferenceId: requireReference(
+            options.merchantReference,
+            'merchantReference'
+          ),
+          operationId: options.operationId,
+        },
+        options.receiptTimeout
+      )
+    );
   }
 
   inquire(options: EcrDatedTransactionOptions): Promise<EcrInquiry> {
@@ -565,13 +591,16 @@ export class EcrTerminal {
    * iOS drives Wi-Fi and Web Service; USB and app to app answer unsupported
    * there. Bluetooth sends nothing.
    */
-  settlement(options: EcrReferenceOptions = {}): Promise<EcrSettlement> {
+  settlement(options: EcrSettlementOptions = {}): Promise<EcrSettlement> {
     return this.startSettlement(options).result;
   }
 
   startSettlement(
-    options: EcrReferenceOptions = {}
+    options: EcrSettlementOptions = {}
   ): EcrOperation<EcrSettlement> {
+    // Checked first, as every other argument is: a bad value is the caller's
+    // mistake on any transport.
+    const receiptTimeout = requireReceiptTimeout(options.receiptTimeout);
     if (!this.supportsSettlement) {
       return new EcrOperation(
         options.operationId?.trim() || newOperationId(),
@@ -585,13 +614,16 @@ export class EcrTerminal {
     }
     return this.startOperation(
       'settlement',
-      {
-        merchantReferenceId: requireReference(
-          options.merchantReference,
-          'merchantReference'
-        ),
-        operationId: options.operationId,
-      },
+      withReceiptTimeout(
+        {
+          merchantReferenceId: requireReference(
+            options.merchantReference,
+            'merchantReference'
+          ),
+          operationId: options.operationId,
+        },
+        receiptTimeout
+      ),
       normalizeSettlement
     );
   }
@@ -716,6 +748,7 @@ export class EcrTerminal {
         merchantReference,
         operationId: options.operationId,
         customFields: options.customFields,
+        receiptTimeout: options.receiptTimeout,
       });
     }
     if (options.customFields != null && options.customFields.length > 0) {
@@ -728,6 +761,7 @@ export class EcrTerminal {
         originalTerminalId: options.originalTerminalId,
         merchantReference,
         operationId: options.operationId,
+        receiptTimeout: options.receiptTimeout,
       });
     }
     return this.startRefund(options.amount ?? '', {
@@ -736,6 +770,7 @@ export class EcrTerminal {
       originalTerminalId: options.originalTerminalId,
       merchantReference,
       operationId: options.operationId,
+      receiptTimeout: options.receiptTimeout,
     });
   }
 

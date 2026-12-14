@@ -69,6 +69,7 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
           amount = call.requiredAmount(),
           merchantReference = call.merchantReferenceId,
           customFields = call.customFields(),
+          receiptTimeout = call.receiptTimeout(),
         ),
       )
     }
@@ -81,6 +82,7 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
           receiptNumber = call.requiredReceiptNumber("A void"),
           originalTerminalId = call.originalTerminalId,
           merchantReference = call.merchantReferenceId,
+          receiptTimeout = call.receiptTimeout(),
         ),
       )
     }
@@ -95,6 +97,7 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
           transactionDate = call.transactionDate,
           originalTerminalId = call.originalTerminalId,
           merchantReference = call.merchantReferenceId,
+          receiptTimeout = call.receiptTimeout(),
         ),
       )
     }
@@ -168,7 +171,12 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
           message = "Settlement is not supported over this transport",
         )
       } else {
-        EcrMapping.settlement(call.session.settlement(call.merchantReferenceId))
+        EcrMapping.settlement(
+          call.session.settlement(
+            merchantReference = call.merchantReferenceId,
+            receiptTimeout = call.receiptTimeout(),
+          ),
+        )
       }
     }
   }
@@ -443,6 +451,25 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
         "customFields: must be an array of { label, value } objects"
       }
       return raw.getArray("customFields").toCustomFields()
+    }
+
+    /**
+     * Seconds the terminal keeps the result screen up, or null for its
+     * default. JS already checked it; a JS number crosses the bridge as a
+     * Double, so it must come back as a whole number. The SDK checks the range
+     * again and throws IllegalArgumentException, which answers
+     * ECR_INVALID_ARGUMENT.
+     */
+    fun receiptTimeout(): Int? {
+      if (!raw.hasKey("receiptTimeout") || raw.isNull("receiptTimeout")) return null
+      require(raw.getType("receiptTimeout") == ReadableType.Number) {
+        "receiptTimeout: must be a whole number of seconds"
+      }
+      val value = raw.getDouble("receiptTimeout")
+      require(value % 1.0 == 0.0 && value >= Int.MIN_VALUE && value <= Int.MAX_VALUE) {
+        "receiptTimeout: must be a whole number of seconds"
+      }
+      return value.toInt()
     }
 
     fun requiredReceiptNumber(operation: String): String =

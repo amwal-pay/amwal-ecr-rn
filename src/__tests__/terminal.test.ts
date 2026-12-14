@@ -249,6 +249,77 @@ describe('EcrTerminal', () => {
     ]);
   });
 
+  test('sends receiptTimeout as a number on every operation with a result screen', async () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+
+    await terminal.sale('1.000', { receiptTimeout: 30 });
+    await terminal.voidTransaction('000123', { receiptTimeout: 1 });
+    await terminal.refund('1.000', {
+      receiptNumber: '000123',
+      transactionDate: '20261214',
+      receiptTimeout: 60,
+    });
+    await terminal.settlement({ receiptTimeout: 45 });
+    await terminal.run('voidTransaction', {
+      receiptNumber: '000124',
+      receiptTimeout: 5,
+    });
+
+    const sent = (mock: { mock: { calls: unknown[][] } }, call = 0) =>
+      (mock.mock.calls[call]![0] as Record<string, unknown>).receiptTimeout;
+    expect(sent(mockNativeEcr.sale)).toBe(30);
+    expect(sent(mockNativeEcr.voidTransaction)).toBe(1);
+    expect(sent(mockNativeEcr.refund)).toBe(60);
+    expect(sent(mockNativeEcr.settlement)).toBe(45);
+    expect(sent(mockNativeEcr.voidTransaction, 1)).toBe(5);
+  });
+
+  // The native session checks it and then drops it for app to app (the
+  // payment app keeps its own 15 s); the JS layer still validates and hands it on.
+  test('hands receiptTimeout to the native module app to app, which drops it', async () => {
+    const onDevice = EcrTerminal.appToApp({ serialNumber: 'SN1' });
+
+    await onDevice.sale('1.000', { receiptTimeout: 20 });
+
+    expect(mockNativeEcr.sale.mock.calls[0]![0]).toHaveProperty(
+      'receiptTimeout',
+      20
+    );
+  });
+
+  test('sends no receiptTimeout key when it is left out', async () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+
+    await terminal.sale('1.000');
+    await terminal.settlement();
+
+    expect(mockNativeEcr.sale.mock.calls[0]![0]).not.toHaveProperty(
+      'receiptTimeout'
+    );
+    expect(mockNativeEcr.settlement.mock.calls[0]![0]).not.toHaveProperty(
+      'receiptTimeout'
+    );
+  });
+
+  test('rejects a receiptTimeout outside 1 to 60 or not whole, before native code', () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+
+    for (const bad of [0, -5, 61, 30.5, Number.NaN, '30', true]) {
+      expect(() =>
+        terminal.sale('1.000', { receiptTimeout: bad as unknown as number })
+      ).toThrow('receiptTimeout');
+    }
+    expect(() =>
+      terminal.voidTransaction('000123', { receiptTimeout: 0 })
+    ).toThrow(TypeError);
+    expect(() => terminal.settlement({ receiptTimeout: 61 })).toThrow(
+      TypeError
+    );
+    expect(mockNativeEcr.sale).not.toHaveBeenCalled();
+    expect(mockNativeEcr.voidTransaction).not.toHaveBeenCalled();
+    expect(mockNativeEcr.settlement).not.toHaveBeenCalled();
+  });
+
   test('sends no custom fields key when there are none', async () => {
     const terminal = new EcrTerminal({ host: '192.168.1.50' });
 

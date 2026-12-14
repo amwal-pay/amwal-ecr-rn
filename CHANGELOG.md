@@ -18,6 +18,24 @@
   (both add `EcrCustomField` and the `customFields` sale parameter).
 - The example's sale form has a custom fields editor (up to 10 rows), hidden
   for app to app.
+- `sale`, `voidTransaction`, `refund`, `run`, and `settlement` (and their
+  `start…` forms) accept an optional `receiptTimeout`: how many seconds the
+  terminal keeps the result screen (approved, declined, or the settlement
+  summary) up before it goes back to idle. Whole seconds, 1 to 60; left out,
+  the terminal keeps its default of 15.
+  - New option types `EcrReceiptTimeoutOption`, `EcrVoidOptions`, and
+    `EcrSettlementOptions`; `EcrSaleOptions`, `EcrRefundOptions`, and
+    `EcrRunOptions` gain the field. Existing calls compile unchanged.
+  - New constants `ECR_MIN_RECEIPT_TIMEOUT_SECONDS` (1),
+    `ECR_MAX_RECEIPT_TIMEOUT_SECONDS` (60), and
+    `ECR_DEFAULT_RECEIPT_TIMEOUT_SECONDS` (15).
+  - Anything but a whole number from 1 to 60 throws `TypeError` before
+    anything is sent. Sent as a JSON number, signed with the rest of the
+    request, over Wi-Fi, USB cable and Web Service. Not app to app: the
+    native session checks it and does not send it, and the payment app keeps
+    its own 15 seconds.
+  - The example has a **Result screen (seconds)** field on sale, void, and
+    refund; **Manual settlement** uses it too.
 
 ## 0.3.2
 

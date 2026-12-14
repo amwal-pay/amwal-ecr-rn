@@ -1,4 +1,6 @@
 import {
+  ECR_MAX_RECEIPT_TIMEOUT_SECONDS,
+  ECR_MIN_RECEIPT_TIMEOUT_SECONDS,
   EcrCustomFieldLimits,
   type EcrCustomField,
   type EcrEnvironment,
@@ -449,6 +451,31 @@ export function merchantReferenceError(value: string): string | null {
     return "Use printable ASCII without spaces, '&' or '='";
   }
   return null;
+}
+
+/**
+ * Why `text` cannot be sent as the result-screen time, or null when it can.
+ * Blank is allowed: the terminal keeps its default.
+ */
+export function receiptTimeoutError(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const seconds = /^[0-9]+$/.test(trimmed) ? Number(trimmed) : NaN;
+  if (
+    !Number.isInteger(seconds) ||
+    seconds < ECR_MIN_RECEIPT_TIMEOUT_SECONDS ||
+    seconds > ECR_MAX_RECEIPT_TIMEOUT_SECONDS
+  ) {
+    return `Whole seconds, ${ECR_MIN_RECEIPT_TIMEOUT_SECONDS} to ${ECR_MAX_RECEIPT_TIMEOUT_SECONDS}`;
+  }
+  return null;
+}
+
+/** `text` as seconds, or undefined when blank or not sendable. */
+export function receiptTimeoutSeconds(text: string): number | undefined {
+  return text.trim() && receiptTimeoutError(text) == null
+    ? Number(text.trim())
+    : undefined;
 }
 
 /** One label/value row of the sale's custom fields editor. */
