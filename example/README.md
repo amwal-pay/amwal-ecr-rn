@@ -3,7 +3,8 @@ Sample till for `react-native-amwal-ecr`, laid out like the Android ECR simulato
 - **ECR** opens first. The app bar’s terminals icon opens **POS terminals**.
   Back returns to the transaction. **+** opens **Add terminal**; editing a
   card opens **Terminal**.
-- Transaction type, amount (mills: 1234 → 1.234), sale reference, inquiry by
+- Transaction type, amount (mills: 1234 → 1.234), sale reference, custom
+  receipt fields (sale only, up to 10 label/value rows), inquiry by
   receipt or reference, then the POS terminal, its sign-on line, and the
   active-terminal card. **Start transaction** / **Look up transaction** stays
   disabled until that terminal’s signing key and address are complete.
