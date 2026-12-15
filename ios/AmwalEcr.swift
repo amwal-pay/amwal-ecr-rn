@@ -60,7 +60,8 @@ final class AmwalEcrImpl: NSObject {
                 try session.sale(
                     amount: try call.requiredAmount(),
                     merchantReference: call.merchantReferenceId,
-                    customFields: try call.customFields()
+                    customFields: try call.customFields(),
+                    receiptTimeout: try call.receiptTimeout()
                 )
             )
         }
@@ -76,7 +77,8 @@ final class AmwalEcrImpl: NSObject {
                 try session.void(
                     receiptNumber: try call.requiredReceiptNumber("A void"),
                     originalTerminalId: call.originalTerminalId,
-                    merchantReference: call.merchantReferenceId
+                    merchantReference: call.merchantReferenceId,
+                    receiptTimeout: try call.receiptTimeout()
                 )
             )
         }
@@ -94,7 +96,8 @@ final class AmwalEcrImpl: NSObject {
                     receiptNumber: try call.requiredReceiptNumber("A refund"),
                     transactionDate: call.transactionDate,
                     originalTerminalId: call.originalTerminalId,
-                    merchantReference: call.merchantReferenceId
+                    merchantReference: call.merchantReferenceId,
+                    receiptTimeout: try call.receiptTimeout()
                 )
             )
         }
@@ -197,7 +200,10 @@ final class AmwalEcrImpl: NSObject {
                 )
             }
             return ReactEcrMapping.settlement(
-                try session.settlement(merchantReference: call.merchantReferenceId)
+                try session.settlement(
+                    merchantReference: call.merchantReferenceId,
+                    receiptTimeout: try call.receiptTimeout()
+                )
             )
         }
     }
@@ -518,6 +524,21 @@ private struct Call {
     /// The sale's custom fields in the order JS sent them, read from an
     /// array (a dictionary would lose the order). JS already checked them;
     /// the SDK checks the limits again and throws `EcrInvalidArgument`.
+    /// Seconds the terminal keeps the result screen up, or nil for its
+    /// default. JS already checked it; a JS number arrives as NSNumber
+    /// (possibly a double), so it must come back as a whole number. The SDK
+    /// checks the range again.
+    func receiptTimeout() throws -> Int? {
+        guard let source = raw["receiptTimeout"], !(source is NSNull) else { return nil }
+        guard let number = source as? NSNumber,
+              number.doubleValue.rounded() == number.doubleValue,
+              let seconds = Int(exactly: number.doubleValue)
+        else {
+            throw EcrInvalidArgument("receiptTimeout: must be a whole number of seconds")
+        }
+        return seconds
+    }
+
     func customFields() throws -> [EcrCustomField] {
         guard let source = raw["customFields"], !(source is NSNull) else { return [] }
         guard let items = source as? [Any] else {

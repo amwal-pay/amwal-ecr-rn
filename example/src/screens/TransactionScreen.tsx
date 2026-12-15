@@ -29,6 +29,8 @@ import {
   countdownLabel,
   customFieldsError,
   customFieldsToSend,
+  receiptTimeoutError,
+  receiptTimeoutSeconds,
   formatAmount,
   keyedDigits,
   merchantReferenceError,
@@ -80,6 +82,7 @@ export function TransactionScreen({
   const [digits, setDigits] = useState('');
   const [merchantReference, setMerchantReference] = useState('');
   const [customFields, setCustomFields] = useState<CustomFieldRow[]>([]);
+  const [receiptTimeout, setReceiptTimeout] = useState('');
   const [lookUpByReference, setLookUpByReference] = useState(false);
   const [originalReference, setOriginalReference] = useState('');
   const [receiptNumber, setReceiptNumber] = useState('');
@@ -173,6 +176,7 @@ export function TransactionScreen({
       merchantReference:
         active.id === 'sale' ? merchantReferenceError(merchantReference) : null,
       customFields: showCustomFields ? customFieldsError(customFields) : null,
+      receiptTimeout: receiptTimeoutError(receiptTimeout),
       originalReference:
         active.id === 'inquiry' &&
         lookUpByReference &&
@@ -247,6 +251,7 @@ export function TransactionScreen({
         return;
       }
 
+      const seconds = receiptTimeoutSeconds(receiptTimeout);
       const operation =
         active.id === 'sale'
           ? session.startSale(formatAmount(digits), {
@@ -254,12 +259,16 @@ export function TransactionScreen({
               customFields: showCustomFields
                 ? customFieldsToSend(customFields)
                 : undefined,
+              receiptTimeout: seconds,
             })
           : active.id === 'void'
-            ? session.startVoid(receiptNumber.trim())
+            ? session.startVoid(receiptNumber.trim(), {
+                receiptTimeout: seconds,
+              })
             : session.startRefund(formatAmount(digits), {
                 receiptNumber: receiptNumber.trim(),
                 transactionDate: wireDate(originalDate),
+                receiptTimeout: seconds,
               });
       flightRef.current = operation;
       const result = await operation.result;
@@ -403,6 +412,12 @@ export function TransactionScreen({
 
   const confirmSettlement = () => {
     if (!terminal || !canSettle) return;
+    // The summary stays up as long as a receipt would: the same field.
+    const timeoutError = receiptTimeoutError(receiptTimeout);
+    if (timeoutError) {
+      setErrors({ receiptTimeout: timeoutError });
+      return;
+    }
     Alert.alert(
       'Manual settlement',
       `Settle ${terminal.name} now? It closes the current batch and prints the settlement receipt.`,
@@ -465,7 +480,9 @@ export function TransactionScreen({
         if (!current()) return;
       }
       startWait('waiting', timeout, true);
-      const operation = session.startSettlement();
+      const operation = session.startSettlement({
+        receiptTimeout: receiptTimeoutSeconds(receiptTimeout),
+      });
       flightRef.current = operation;
       const settlement = await operation.result;
       if (!current()) return;
@@ -531,6 +548,19 @@ export function TransactionScreen({
             label="Merchant reference"
             value={merchantReference}
             onChangeText={(value) => setMerchantReference(value.slice(0, 32))}
+          />
+        ) : null}
+        {active.id !== 'inquiry' ? (
+          <OutlinedField
+            editable={!busy}
+            error={errors.receiptTimeout}
+            hint="Optional, 1–60. How long the terminal shows the result; blank keeps its 15 s. Manual settlement uses it too"
+            keyboardType="number-pad"
+            label="Result screen (seconds)"
+            value={receiptTimeout}
+            onChangeText={(value) =>
+              setReceiptTimeout(value.replace(/[^0-9]/g, '').slice(0, 2))
+            }
           />
         ) : null}
         {showCustomFields ? (
@@ -883,6 +913,7 @@ interface FieldErrors {
   amount?: string | null;
   merchantReference?: string | null;
   customFields?: string | null;
+  receiptTimeout?: string | null;
   originalReference?: string | null;
   receiptNumber?: string | null;
 }

@@ -315,8 +315,18 @@ export interface EcrReferenceOptions {
   operationId?: string;
 }
 
+/**
+ * Seconds the terminal keeps the result screen up before it goes back to idle:
+ * a whole number from 1 to 60. Leave out to keep the terminal's default (15).
+ * Sale, void, refund and settlement, over every transport.
+ */
+export interface EcrReceiptTimeoutOption {
+  receiptTimeout?: number;
+}
+
 /** Arguments for `EcrTerminal.sale` / `startSale`. */
-export interface EcrSaleOptions extends EcrReferenceOptions {
+export interface EcrSaleOptions
+  extends EcrReferenceOptions, EcrReceiptTimeoutOption {
   /**
    * Printed on the POS receipt, in this order. At most 10; each label 1–50
    * characters after trimming, each value 0–250; no `&`, `=`, or control
@@ -327,7 +337,8 @@ export interface EcrSaleOptions extends EcrReferenceOptions {
 }
 
 /** Arguments for `EcrTerminal.run`, which only accepts sale, void, and refund. */
-export interface EcrRunOptions extends EcrReferenceOptions {
+export interface EcrRunOptions
+  extends EcrReferenceOptions, EcrReceiptTimeoutOption {
   /** Sale only. See `EcrSaleOptions.customFields`. */
   customFields?: readonly EcrCustomField[];
   amount?: string;
@@ -345,7 +356,16 @@ export interface EcrDatedTransactionOptions extends EcrOriginalTransactionOption
   transactionDate: string;
 }
 
-export interface EcrRefundOptions extends EcrDatedTransactionOptions {}
+export interface EcrRefundOptions
+  extends EcrDatedTransactionOptions, EcrReceiptTimeoutOption {}
+
+/** Arguments for `EcrTerminal.voidTransaction` / `startVoid`. */
+export interface EcrVoidOptions
+  extends EcrOriginalTransactionOptions, EcrReceiptTimeoutOption {}
+
+/** Arguments for `EcrTerminal.settlement` / `startSettlement`. */
+export interface EcrSettlementOptions
+  extends EcrReferenceOptions, EcrReceiptTimeoutOption {}
 
 export interface EcrInquiryByReferenceOptions extends EcrOriginalTransactionOptions {
   transactionDate?: string;

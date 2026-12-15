@@ -5,6 +5,11 @@ export {
   EcrCustomFieldLimits,
 } from './customField';
 export type { EcrCustomField } from './customField';
+export {
+  ECR_DEFAULT_RECEIPT_TIMEOUT_SECONDS,
+  ECR_MAX_RECEIPT_TIMEOUT_SECONDS,
+  ECR_MIN_RECEIPT_TIMEOUT_SECONDS,
+} from './receiptTimeout';
 export { EcrOperation } from './EcrOperation';
 export { EcrTerminal } from './EcrTerminal';
 export {
@@ -91,7 +96,10 @@ export type {
   EcrRefundOptions,
   EcrResult,
   EcrRunOptions,
+  EcrReceiptTimeoutOption,
   EcrSaleOptions,
+  EcrSettlementOptions,
+  EcrVoidOptions,
   EcrTerminalCapabilities,
   EcrTerminalOptions,
   EcrTransaction,

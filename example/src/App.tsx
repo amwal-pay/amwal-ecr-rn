@@ -57,6 +57,13 @@ export default function App() {
     saveTill({ terminals, settings }).catch(() => undefined);
   }, [ready, terminals, settings]);
 
+  // A sign-on answered with the old keys or environment (often "key missing")
+  // says nothing about the new ones. Forget them, so the next view asks again
+  // instead of showing "not ready" until the terminal is picked once more.
+  useEffect(() => {
+    setSignOns({});
+  }, [settings]);
+
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener(
