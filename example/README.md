@@ -5,7 +5,7 @@ Sample till for `react-native-amwal-ecr`, laid out like the Android ECR simulato
   card opens **Terminal**.
 - Transaction type, amount (mills: 1234 → 1.234), sale reference, custom
   receipt fields (sale only, up to 10 label/value rows), result screen time
-  (1–60 s, sale / void / refund, and Manual settlement; not app to app), inquiry by
+  (1–60 s, sale / void / refund, and Manual settlement), inquiry by
   receipt or reference, then the POS terminal, its sign-on line, and the
   active-terminal card. **Start transaction** / **Look up transaction** stays
   disabled until that terminal’s signing key and address are complete.

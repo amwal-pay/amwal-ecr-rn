@@ -318,8 +318,7 @@ export interface EcrReferenceOptions {
 /**
  * Seconds the terminal keeps the result screen up before it goes back to idle:
  * a whole number from 1 to 60. Leave out to keep the terminal's default (15).
- * Sale, void, refund and settlement, over Wi-Fi, USB cable and Web Service.
- * Not app to app: checked, then not sent; the payment app keeps its own 15 s.
+ * Sale, void, refund and settlement, over every transport.
  */
 export interface EcrReceiptTimeoutOption {
   receiptTimeout?: number;

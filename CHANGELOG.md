@@ -31,9 +31,7 @@
     `ECR_DEFAULT_RECEIPT_TIMEOUT_SECONDS` (15).
   - Anything but a whole number from 1 to 60 throws `TypeError` before
     anything is sent. Sent as a JSON number, signed with the rest of the
-    request, over Wi-Fi, USB cable and Web Service. Not app to app: the
-    native session checks it and does not send it, and the payment app keeps
-    its own 15 seconds.
+    request, over every transport including app to app.
   - The example has a **Result screen (seconds)** field on sale, void, and
     refund; **Manual settlement** uses it too.
 

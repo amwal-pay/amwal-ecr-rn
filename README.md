@@ -130,7 +130,7 @@ await terminal.voidTransaction(stan, { receiptTimeout: 5 });
 await terminal.settlement({ receiptTimeout: 45 });
 ```
 
-`sale`, `voidTransaction`, `refund`, `run`, and `settlement` take it, over Wi-Fi, the USB cable and Web Service. Not over app to app: the value is checked and then not sent, and the payment app keeps its own 15 seconds there. Left out, the terminal keeps its default (`ECR_DEFAULT_RECEIPT_TIMEOUT_SECONDS`). A value that is not a whole number from `ECR_MIN_RECEIPT_TIMEOUT_SECONDS` to `ECR_MAX_RECEIPT_TIMEOUT_SECONDS` throws `TypeError` before anything is sent. It goes out as a JSON number and is signed with the rest of the request; a terminal that receives an invalid value answers `responseCode` `30`. The operator's Close and `closeReceipt` still close the screen early.
+`sale`, `voidTransaction`, `refund`, `run`, and `settlement` take it, over every transport, app to app included. Left out, the terminal keeps its default (`ECR_DEFAULT_RECEIPT_TIMEOUT_SECONDS`). A value that is not a whole number from `ECR_MIN_RECEIPT_TIMEOUT_SECONDS` to `ECR_MAX_RECEIPT_TIMEOUT_SECONDS` throws `TypeError` before anything is sent. It goes out as a JSON number and is signed with the rest of the request; a terminal that receives an invalid value answers `responseCode` `30`. The operator's Close and `closeReceipt` still close the screen early.
 
 ### Void
 

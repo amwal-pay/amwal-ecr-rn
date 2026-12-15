@@ -274,9 +274,7 @@ describe('EcrTerminal', () => {
     expect(sent(mockNativeEcr.voidTransaction, 1)).toBe(5);
   });
 
-  // The native session checks it and then drops it for app to app (the
-  // payment app keeps its own 15 s); the JS layer still validates and hands it on.
-  test('hands receiptTimeout to the native module app to app, which drops it', async () => {
+  test('sends receiptTimeout app to app too', async () => {
     const onDevice = EcrTerminal.appToApp({ serialNumber: 'SN1' });
 
     await onDevice.sale('1.000', { receiptTimeout: 20 });

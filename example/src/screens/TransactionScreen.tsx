@@ -140,9 +140,6 @@ export function TransactionScreen({
   // Sale only, and not app to app: the terminal does not print them there.
   const showCustomFields =
     active.id === 'sale' && terminal?.transport !== 'appToApp';
-  // Not app to app either: the payment app keeps its own 15 seconds there.
-  const sendsReceiptTimeout = terminal?.transport !== 'appToApp';
-  const showReceiptTimeout = active.id !== 'inquiry' && sendsReceiptTimeout;
 
   const updateCustomField = (index: number, change: Partial<CustomFieldRow>) =>
     setCustomFields((rows) =>
@@ -179,9 +176,7 @@ export function TransactionScreen({
       merchantReference:
         active.id === 'sale' ? merchantReferenceError(merchantReference) : null,
       customFields: showCustomFields ? customFieldsError(customFields) : null,
-      receiptTimeout: showReceiptTimeout
-        ? receiptTimeoutError(receiptTimeout)
-        : null,
+      receiptTimeout: receiptTimeoutError(receiptTimeout),
       originalReference:
         active.id === 'inquiry' &&
         lookUpByReference &&
@@ -256,9 +251,7 @@ export function TransactionScreen({
         return;
       }
 
-      const seconds = showReceiptTimeout
-        ? receiptTimeoutSeconds(receiptTimeout)
-        : undefined;
+      const seconds = receiptTimeoutSeconds(receiptTimeout);
       const operation =
         active.id === 'sale'
           ? session.startSale(formatAmount(digits), {
@@ -420,9 +413,7 @@ export function TransactionScreen({
   const confirmSettlement = () => {
     if (!terminal || !canSettle) return;
     // The summary stays up as long as a receipt would: the same field.
-    const timeoutError = sendsReceiptTimeout
-      ? receiptTimeoutError(receiptTimeout)
-      : null;
+    const timeoutError = receiptTimeoutError(receiptTimeout);
     if (timeoutError) {
       setErrors({ receiptTimeout: timeoutError });
       return;
@@ -490,9 +481,7 @@ export function TransactionScreen({
       }
       startWait('waiting', timeout, true);
       const operation = session.startSettlement({
-        receiptTimeout: sendsReceiptTimeout
-          ? receiptTimeoutSeconds(receiptTimeout)
-          : undefined,
+        receiptTimeout: receiptTimeoutSeconds(receiptTimeout),
       });
       flightRef.current = operation;
       const settlement = await operation.result;
@@ -561,7 +550,7 @@ export function TransactionScreen({
             onChangeText={(value) => setMerchantReference(value.slice(0, 32))}
           />
         ) : null}
-        {showReceiptTimeout ? (
+        {active.id !== 'inquiry' ? (
           <OutlinedField
             editable={!busy}
             error={errors.receiptTimeout}
