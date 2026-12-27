@@ -3,6 +3,7 @@ export {
   ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH,
   ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH,
   EcrCustomFieldLimits,
+  EcrPrintAt,
 } from './customField';
 export type { EcrCustomField } from './customField';
 export {

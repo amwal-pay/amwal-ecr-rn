@@ -18,6 +18,7 @@ jest.mock('../native', () => ({
   },
 }));
 
+import { EcrPrintAt } from '../customField';
 import { EcrTerminal } from '../EcrTerminal';
 import { ECR_PRINTER_WIDTH } from '../printImage';
 import { nativeEcr } from '../native';
@@ -392,9 +393,7 @@ describe('EcrTerminal', () => {
         'customFields[0].value: cannot contain'
       );
     }
-    expect(sale([field('Table'), field(' Table ')])).toThrow(
-      'customFields[1].label: "Table" is already used'
-    );
+    expect(sale([field('Table'), field(' Table ')])).not.toThrow();
     expect(sale([field('Table'), field('table')])).not.toThrow();
     expect(sale({ Table: '12' })).toThrow(TypeError);
     expect(sale([{ label: 'A', value: 12 }])).toThrow(
@@ -402,7 +401,65 @@ describe('EcrTerminal', () => {
     );
     expect(sale(['Table'])).toThrow(TypeError);
     expect(sale(null)).not.toThrow();
-    expect(mockNativeEcr.sale).toHaveBeenCalledTimes(5);
+    expect(mockNativeEcr.sale).toHaveBeenCalledTimes(6);
+  });
+
+  test('sends one printAt for all custom fields, only with fields', async () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+    const customFields = [
+      { label: 'Table', value: '12' },
+      { label: 'الطاولة', value: '١٢' },
+      { label: 'Table', value: '13' },
+    ];
+
+    await terminal.sale('1.000', { customFields, printAt: EcrPrintAt.Both });
+    await terminal.sale('1.000', { customFields });
+    await terminal.sale('1.000', { printAt: EcrPrintAt.Receipt });
+    await terminal.run('sale', {
+      amount: '1.000',
+      customFields,
+      printAt: EcrPrintAt.Receipt,
+    });
+    await EcrTerminal.appToApp({ serialNumber: 'SN1' }).sale('1.000', {
+      customFields,
+      printAt: EcrPrintAt.Both,
+    });
+
+    const calls = mockNativeEcr.sale.mock.calls.map(
+      ([request]) => request as Record<string, unknown>
+    );
+    expect(calls[0]).toEqual(
+      expect.objectContaining({ customFields, printAt: 3 })
+    );
+    expect(calls[1]!.customFields).toEqual(customFields);
+    expect(calls[1]).not.toHaveProperty('printAt');
+    expect(calls[2]).not.toHaveProperty('printAt');
+    expect(calls[2]).not.toHaveProperty('customFields');
+    expect(calls[3]).toEqual(expect.objectContaining({ printAt: 2 }));
+    expect(calls[4]).not.toHaveProperty('printAt');
+    expect(calls[4]).not.toHaveProperty('customFields');
+  });
+
+  test('refuses a printAt other than 1, 2 or 3, and on anything but a sale', () => {
+    const terminal = new EcrTerminal({ host: '192.168.1.50' });
+    const customFields = [{ label: 'Table', value: '12' }];
+
+    for (const bad of [0, 4, -1, 1.5, '1', true, NaN]) {
+      expect(() =>
+        terminal.sale('1.000', { customFields, printAt: bad as EcrPrintAt })
+      ).toThrow('printAt: must be 1 (card screen), 2 (receipt), or 3 (both)');
+      expect(() =>
+        terminal.sale('1.000', { printAt: bad as EcrPrintAt })
+      ).toThrow(TypeError);
+    }
+    expect(() =>
+      terminal.run('voidTransaction', {
+        receiptNumber: '000123',
+        printAt: EcrPrintAt.Both,
+      })
+    ).toThrow('printAt: only a sale carries it');
+    expect(mockNativeEcr.sale).not.toHaveBeenCalled();
+    expect(mockNativeEcr.voidTransaction).not.toHaveBeenCalled();
   });
 
   test('probes supported transports with normalized defaults', async () => {

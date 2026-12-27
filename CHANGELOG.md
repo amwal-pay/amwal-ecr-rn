@@ -3,8 +3,19 @@
 ## 0.4.0
 
 - `sale` accepts optional `customFields` (≤10 label/value pairs) sent as
-  `customField`; printed on the POS receipt. New response code 30 (format
-  error).
+  `customField`; shown on the POS card-reading screen, the receipt, or both.
+  New response code 30 (format error).
+- `sale` (and `run('sale', …)`) take an optional `printAt`, one setting for
+  all the sale's custom fields: `EcrPrintAt.CardScreen` (1, under the amount
+  on the card-reading screen), `EcrPrintAt.Receipt` (2) or `EcrPrintAt.Both`
+  (3). Left out, it is not sent and the terminal uses the card screen. It is
+  sent only with at least one field; anything but 1, 2 or 3 throws
+  `TypeError` before anything is sent, and `run` refuses it for void and
+  refund. Labels may repeat. The native SDK puts it inside the signed
+  `customField` string, now a JSON object:
+  `{"printAt":3,"fields":[{"label":"Table","value":"12"}]}` (`printAt` left
+  out when not set). The earlier object-keyed-by-label form was never
+  released.
 - `EcrCustomField` type, `EcrSaleOptions`, and the limits
   `ECR_MAX_CUSTOM_FIELDS` (10), `ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH` (50),
   `ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH` (250), also as `EcrCustomFieldLimits`.
@@ -16,8 +27,9 @@
 - `EcrResponseCode.formatError` is `30`.
 - Native SDK pins: Android `ecr-sdk` **1.0.13**, iOS `AmwalECR` **0.4.0**
   (both add `EcrCustomField` and the `customFields` sale parameter).
-- The example's sale form has a custom fields editor (up to 10 rows), hidden
-  for app to app.
+- The example's sale form has a custom fields editor (up to 10 rows) with
+  one "Custom fields shown on" choice: Default (card screen), Card screen,
+  Receipt, Both, hidden for app to app.
 - `sale`, `voidTransaction`, `refund`, `run`, and `settlement` (and their
   `start…` forms) accept an optional `receiptTimeout`: how many seconds the
   terminal keeps the result screen (approved, declined, or the settlement

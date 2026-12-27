@@ -2,6 +2,7 @@ import {
   ECR_MAX_RECEIPT_TIMEOUT_SECONDS,
   ECR_MIN_RECEIPT_TIMEOUT_SECONDS,
   EcrCustomFieldLimits,
+  EcrPrintAt,
   type EcrCustomField,
   type EcrEnvironment,
   type EcrTransport,
@@ -481,6 +482,17 @@ export function receiptTimeoutSeconds(text: string): number | undefined {
 /** One label/value row of the sale's custom fields editor. */
 export type CustomFieldRow = { label: string; value: string };
 
+/**
+ * The editor's "Custom fields shown on" choices, one for all the fields, the
+ * terminal default first: left undefined, `printAt` is not sent.
+ */
+export const PRINT_AT_OPTIONS: { label: string; printAt?: EcrPrintAt }[] = [
+  { label: 'Default (card screen)' },
+  { label: 'Card screen', printAt: EcrPrintAt.CardScreen },
+  { label: 'Receipt', printAt: EcrPrintAt.Receipt },
+  { label: 'Both', printAt: EcrPrintAt.Both },
+];
+
 /** Rows with neither a label nor a value are left out. */
 export function customFieldsToSend(rows: CustomFieldRow[]): EcrCustomField[] {
   return rows
@@ -494,7 +506,6 @@ export function customFieldsError(rows: CustomFieldRow[]): string | null {
   if (fields.length > EcrCustomFieldLimits.maxFields) {
     return `At most ${EcrCustomFieldLimits.maxFields} custom fields`;
   }
-  const seen = new Set<string>();
   for (const [index, field] of fields.entries()) {
     const row = `Custom field ${index + 1}`;
     if (!field.label) return `${row}: enter a label`;
@@ -508,8 +519,6 @@ export function customFieldsError(rows: CustomFieldRow[]): string | null {
     if (/[&=\u0000-\u001f\u007f]/.test(field.label + field.value)) {
       return `${row}: no '&', '=', or line breaks`;
     }
-    if (seen.has(field.label)) return `${row}: "${field.label}" is used twice`;
-    seen.add(field.label);
   }
   return null;
 }

@@ -1,8 +1,39 @@
 /**
- * Optional label/value pairs a sale carries to the terminal, which prints
- * them on the receipt in the order given. Sale only, and not over app to app.
+ * Where the terminal shows a sale's custom fields. One setting for all the
+ * fields of the sale, passed as `printAt` next to `customFields`.
+ *
+ * - `CardScreen` (1): under the amount on the card-reading screen only.
+ * - `Receipt` (2): on the receipt only.
+ * - `Both` (3): on the card-reading screen and the receipt.
+ *
+ * Leave `printAt` out to use the terminal's default, the card screen (1).
+ */
+export const EcrPrintAt = {
+  CardScreen: 1,
+  Receipt: 2,
+  Both: 3,
+} as const;
+
+export type EcrPrintAt = (typeof EcrPrintAt)[keyof typeof EcrPrintAt];
+
+/**
+ * Optional label/value pairs a sale carries to the terminal, which shows them
+ * in the order given: under the amount on the card-reading screen, on the
+ * receipt, or both, as the sale's `printAt` says (card screen when left out).
+ * Sale only, and not over app to app.
  */
 export type EcrCustomField = { label: string; value: string };
+
+/** The `printAt` to send, or `undefined` to send nothing (terminal default). */
+export function requirePrintAt(value: unknown): EcrPrintAt | undefined {
+  if (value == null) return undefined;
+  if (value !== 1 && value !== 2 && value !== 3) {
+    throw new TypeError(
+      'printAt: must be 1 (card screen), 2 (receipt), or 3 (both)'
+    );
+  }
+  return value;
+}
 
 /** At most this many fields on one sale. */
 export const ECR_MAX_CUSTOM_FIELDS = 10;

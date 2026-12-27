@@ -8,6 +8,7 @@ import {
   supportsCloseReceipt,
   supportsSettlement,
   type EcrApproved,
+  type EcrPrintAt,
   type EcrReceiptClosed,
   type EcrTerminalCapabilities,
 } from 'react-native-amwal-ecr';
@@ -40,6 +41,7 @@ import {
   terminalPlan,
   wireDate,
   unreachableMessage,
+  PRINT_AT_OPTIONS,
   type AppSettings,
   type CustomFieldRow,
   type OperationId,
@@ -82,6 +84,7 @@ export function TransactionScreen({
   const [digits, setDigits] = useState('');
   const [merchantReference, setMerchantReference] = useState('');
   const [customFields, setCustomFields] = useState<CustomFieldRow[]>([]);
+  const [printAt, setPrintAt] = useState<EcrPrintAt | undefined>(undefined);
   const [receiptTimeout, setReceiptTimeout] = useState('');
   const [lookUpByReference, setLookUpByReference] = useState(false);
   const [originalReference, setOriginalReference] = useState('');
@@ -124,6 +127,7 @@ export function TransactionScreen({
     setDigits('');
     setMerchantReference('');
     setCustomFields([]);
+    setPrintAt(undefined);
     setLookUpByReference(false);
     setOriginalReference('');
     setReceiptNumber('');
@@ -259,6 +263,7 @@ export function TransactionScreen({
               customFields: showCustomFields
                 ? customFieldsToSend(customFields)
                 : undefined,
+              printAt: showCustomFields ? printAt : undefined,
               receiptTimeout: seconds,
             })
           : active.id === 'void'
@@ -332,6 +337,7 @@ export function TransactionScreen({
     setDigits('');
     setMerchantReference('');
     setCustomFields([]);
+    setPrintAt(undefined);
     setOriginalReference('');
     setErrors({});
   };
@@ -567,9 +573,19 @@ export function TransactionScreen({
           <View style={styles.customFields}>
             <Text style={styles.customFieldsTitle}>Custom fields</Text>
             <Text style={styles.customFieldsHint}>
-              Optional. Printed on the receipt in this order. Up to{' '}
-              {EcrCustomFieldLimits.maxFields}.
+              Optional. Shown by the terminal in this order, on the card screen,
+              the receipt, or both. Up to {EcrCustomFieldLimits.maxFields}.
             </Text>
+            <Dropdown
+              enabled={!busy}
+              label="Custom fields shown on"
+              optionLabel={(item) => item.label}
+              options={PRINT_AT_OPTIONS}
+              selected={PRINT_AT_OPTIONS.find(
+                (item) => item.printAt === printAt
+              )}
+              onSelected={(item) => setPrintAt(item.printAt)}
+            />
             {customFields.map((row, index) => (
               <View key={index} style={styles.customFieldRow}>
                 <OutlinedField
