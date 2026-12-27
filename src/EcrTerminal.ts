@@ -2,6 +2,7 @@ import {
   ECR_MAX_CUSTOM_FIELDS,
   ECR_MAX_CUSTOM_FIELD_LABEL_LENGTH,
   ECR_MAX_CUSTOM_FIELD_VALUE_LENGTH,
+  requirePrintAt,
   type EcrCustomField,
 } from './customField';
 import { EcrOperation } from './EcrOperation';
@@ -135,6 +136,7 @@ const CUSTOM_FIELD_FORBIDDEN = /[&=\u0000-\u001f\u007f]/;
 
 /**
  * The fields to send, in the caller's order: labels trimmed, values as given.
+ * Labels may repeat.
  * Empty when there are none, so nothing is sent.
  */
 function requireCustomFields(fields: unknown): EcrCustomField[] {
@@ -149,7 +151,6 @@ function requireCustomFields(fields: unknown): EcrCustomField[] {
       `customFields: at most ${ECR_MAX_CUSTOM_FIELDS} fields`
     );
   }
-  const seen = new Set<string>();
   return fields.map((field: unknown, index) => {
     const at = `customFields[${index}]`;
     if (field == null || typeof field !== 'object') {
@@ -186,10 +187,6 @@ function requireCustomFields(fields: unknown): EcrCustomField[] {
         `${at}.value: cannot contain "&", "=", or control characters`
       );
     }
-    if (seen.has(label)) {
-      throw new TypeError(`${at}.label: "${label}" is already used`);
-    }
-    seen.add(label);
     return { label, value };
   });
 }
@@ -397,9 +394,11 @@ export class EcrTerminal {
   }
 
   /**
-   * `customFields` (at most 10 label/value pairs) are printed on the POS
-   * receipt in the order given. They are validated on every transport, and
-   * not sent over app to app, where the terminal does not print them.
+   * `customFields` (at most 10 label/value pairs) are shown by the POS in the
+   * order given, on the card-reading screen, the receipt, or both, as
+   * `printAt` says for all of them (card screen when left out). Both are
+   * validated on every transport, and not sent over app to app; `printAt` is
+   * sent only with at least one field.
    */
   sale(amount: string, options: EcrSaleOptions = {}): Promise<EcrResult> {
     return this.startSale(amount, options).result;
@@ -419,8 +418,12 @@ export class EcrTerminal {
     };
     const customFields = requireCustomFields(options.customFields);
     // An array, not a map: the terminal prints the fields in this order.
+    const printAt = requirePrintAt(options.printAt);
     if (customFields.length > 0 && this.transport !== 'appToApp') {
       values.customFields = customFields;
+      // One setting for all the fields; the native SDK puts it inside the
+      // signed `customField` string.
+      if (printAt !== undefined) values.printAt = printAt;
     }
     const receiptTimeout = requireReceiptTimeout(options.receiptTimeout);
     if (receiptTimeout !== undefined) values.receiptTimeout = receiptTimeout;
@@ -748,12 +751,18 @@ export class EcrTerminal {
         merchantReference,
         operationId: options.operationId,
         customFields: options.customFields,
+        printAt: options.printAt,
         receiptTimeout: options.receiptTimeout,
       });
     }
     if (options.customFields != null && options.customFields.length > 0) {
       throw new TypeError(
         `customFields: only a sale carries them, not ${type.displayName}`
+      );
+    }
+    if (options.printAt != null) {
+      throw new TypeError(
+        `printAt: only a sale carries it, not ${type.displayName}`
       );
     }
     if (type.id === 'voidTransaction') {

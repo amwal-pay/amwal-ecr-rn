@@ -1,4 +1,4 @@
-import type { EcrCustomField } from './customField';
+import type { EcrCustomField, EcrPrintAt } from './customField';
 
 /**
  * How the till reaches the terminal. Values match TMS `ecrMode`:
@@ -328,12 +328,19 @@ export interface EcrReceiptTimeoutOption {
 export interface EcrSaleOptions
   extends EcrReferenceOptions, EcrReceiptTimeoutOption {
   /**
-   * Printed on the POS receipt, in this order. At most 10; each label 1–50
-   * characters after trimming, each value 0–250; no `&`, `=`, or control
-   * characters; labels unique. Leave out or pass `[]` to send none.
-   * Wi-Fi, USB cable, and Web Service. Not sent over app to app.
+   * Shown by the POS in this order, where `printAt` says. At most 10; each
+   * label 1–50 characters after trimming, each value 0–250; no `&`, `=`, or
+   * control characters; labels may repeat. Leave out or pass `[]` to send
+   * none. Wi-Fi, USB cable, and Web Service. Not sent over app to app.
    */
   customFields?: readonly EcrCustomField[];
+  /**
+   * Where the terminal shows all of `customFields`: `EcrPrintAt.CardScreen`
+   * (1, under the amount on the card-reading screen), `Receipt` (2) or
+   * `Both` (3). Left out, the terminal uses the card screen. Anything else
+   * throws `TypeError`. Sent only when there is at least one field.
+   */
+  printAt?: EcrPrintAt;
 }
 
 /** Arguments for `EcrTerminal.run`, which only accepts sale, void, and refund. */
@@ -341,6 +348,8 @@ export interface EcrRunOptions
   extends EcrReferenceOptions, EcrReceiptTimeoutOption {
   /** Sale only. See `EcrSaleOptions.customFields`. */
   customFields?: readonly EcrCustomField[];
+  /** Sale only. See `EcrSaleOptions.printAt`. */
+  printAt?: EcrPrintAt;
   amount?: string;
   receiptNumber?: string;
   transactionDate?: string;

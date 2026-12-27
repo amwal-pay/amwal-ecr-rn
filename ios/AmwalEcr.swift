@@ -61,6 +61,7 @@ final class AmwalEcrImpl: NSObject {
                     amount: try call.requiredAmount(),
                     merchantReference: call.merchantReferenceId,
                     customFields: try call.customFields(),
+                    printAt: try call.printAt(),
                     receiptTimeout: try call.receiptTimeout()
                 )
             )
@@ -537,6 +538,22 @@ private struct Call {
             throw EcrInvalidArgument("receiptTimeout: must be a whole number of seconds")
         }
         return seconds
+    }
+
+    /// Where the terminal shows the sale's custom fields, or nil for its
+    /// default (the card screen). JS already checked it; a JS number arrives
+    /// as NSNumber, so it must be exactly 1, 2 or 3; a boolean is refused.
+    func printAt() throws -> EcrPrintAt? {
+        guard let source = raw["printAt"], !(source is NSNull) else { return nil }
+        guard
+            let number = source as? NSNumber,
+            CFGetTypeID(number) != CFBooleanGetTypeID(),
+            let code = Int(exactly: number.doubleValue),
+            let printAt = EcrPrintAt(rawValue: code)
+        else {
+            throw EcrInvalidArgument("printAt: must be 1 (card screen), 2 (receipt), or 3 (both)")
+        }
+        return printAt
     }
 
     func customFields() throws -> [EcrCustomField] {

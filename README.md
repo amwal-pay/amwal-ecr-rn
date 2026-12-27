@@ -106,19 +106,31 @@ const result = await terminal.sale('1.234', { merchantReference: reference });
 
 Read `result` with the `switch` in [Read the result](#read-the-result).
 
-`customFields` is optional: up to 10 label/value pairs the terminal prints on the receipt as `Label: Value`, in the order given, just above the MERCHANT COPY / CUSTOMER COPY label (two to a line when they fit together, otherwise a line each; long text wraps). Wi-Fi, USB cable, and Web Service carry them; app to app does not send them, and void and refund do not take them.
+`customFields` is optional: up to 10 label/value pairs the terminal shows as `Label: Value`, in the order given. The sale's optional `printAt`, one setting for all the fields, says where:
+
+| `printAt` | Shown |
+|---|---|
+| left out | Card-reading screen (the terminal's default) |
+| `EcrPrintAt.CardScreen` (1) | Under the amount on the card-reading screen, so the cashier and customer can check it before paying |
+| `EcrPrintAt.Receipt` (2) | On the receipt, just above the MERCHANT COPY / CUSTOMER COPY label (two to a line when they fit together, otherwise a line each; long text wraps) |
+| `EcrPrintAt.Both` (3) | Both |
+
+Wi-Fi, USB cable, and Web Service carry them; app to app does not send them, and void and refund do not take them.
 
 ```tsx
+import { EcrPrintAt } from 'react-native-amwal-ecr';
+
 await terminal.sale('1.500', {
   merchantReference: reference,
   customFields: [
     { label: 'Table', value: '12' },
     { label: 'Waiter', value: 'Ali' },
   ],
+  printAt: EcrPrintAt.Both, // leave out for the card screen only
 });
 ```
 
-A label is 1–50 characters after trimming and must be unique; a value is 0–250 characters and may be empty. Neither may contain `&`, `=`, or control characters such as a line break. The limits are exported as `EcrCustomFieldLimits`. A field that breaks a rule throws `TypeError` before anything is sent. A terminal that rejects the field answers `declined` with `responseCode` `30` (`EcrResponseCode.formatError`): no transaction was started, so fix the field and send a new sale.
+A label is 1–50 characters after trimming and may repeat; a value is 0–250 characters and may be empty. Neither may contain `&`, `=`, or control characters such as a line break. `printAt`, when given, must be 1, 2 or 3, and is sent only with at least one field. Arabic and English text are both fine. On the wire the native SDK sends `customField` as a string holding a JSON object, the fields in order and `printAt` only when set: `{"printAt":3,"fields":[{"label":"Table","value":"12"},{"label":"Waiter","value":"Ali"}]}`. No fields, no `customField`. The limits are exported as `EcrCustomFieldLimits`. A field that breaks a rule throws `TypeError` before anything is sent. A terminal that rejects the field answers `declined` with `responseCode` `30` (`EcrResponseCode.formatError`): no transaction was started, so fix the field and send a new sale.
 
 #### How long the result stays on screen
 

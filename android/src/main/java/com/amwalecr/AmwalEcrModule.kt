@@ -2,6 +2,7 @@ package com.amwalecr
 
 import com.amwalpay.ecr.EcrConfig
 import com.amwalpay.ecr.EcrCustomField
+import com.amwalpay.ecr.EcrPrintAt
 import com.amwalpay.ecr.EcrEnvironment
 import com.amwalpay.ecr.EcrLink
 import com.amwalpay.ecr.EcrLogger
@@ -69,6 +70,7 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
           amount = call.requiredAmount(),
           merchantReference = call.merchantReferenceId,
           customFields = call.customFields(),
+          printAt = call.printAt(),
           receiptTimeout = call.receiptTimeout(),
         ),
       )
@@ -460,6 +462,20 @@ class AmwalEcrModule(reactContext: ReactApplicationContext) :
      * again and throws IllegalArgumentException, which answers
      * ECR_INVALID_ARGUMENT.
      */
+    /**
+     * Where the terminal shows the sale's custom fields, or null for its
+     * default (the card screen). JS already checked it; a JS number crosses
+     * the bridge as a Double, so it must be exactly 1, 2 or 3.
+     */
+    fun printAt(): EcrPrintAt? {
+      if (isAppToApp || !raw.hasKey("printAt") || raw.isNull("printAt")) return null
+      val message = "printAt: must be 1 (card screen), 2 (receipt), or 3 (both)"
+      require(raw.getType("printAt") == ReadableType.Number) { message }
+      val value = raw.getDouble("printAt")
+      require(value % 1.0 == 0.0 && value >= 1.0 && value <= 3.0) { message }
+      return EcrPrintAt.fromWire(value.toInt()) ?: throw IllegalArgumentException(message)
+    }
+
     fun receiptTimeout(): Int? {
       if (!raw.hasKey("receiptTimeout") || raw.isNull("receiptTimeout")) return null
       require(raw.getType("receiptTimeout") == ReadableType.Number) {
